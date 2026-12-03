@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Banner, Errore, useLoad } from '../ui';
 import { useCtx } from '../centralino/ShellCentralino';
@@ -13,6 +13,8 @@ import { MOTIVO_NON_SCRITTO, contaDrill, linkDrill, nomeCanaleD, type DatiDrill,
 import { DIR, KPI_OFFERTE, LEGENDA, SOTTOTIPI_OFFERTA, STATI_OFFERTA, TIPI_RICHIESTA } from '../lib/centralino/testiDirezione';
 import { PillStato, caricaOfferte, dataOra } from '../centralino/OfferteComuni';
 import { BASE, oggiRoma } from './comuni';
+import { MAX_GIORNI_GRAFICO, colonneGrafico, intervalloGrafico, scala, type SceltaGrafico } from '../lib/centralino/graficoGiorni';
+import { giorniTra } from '../lib/direzione/analisi';
 import { useRicordaScroll } from './scroll';
 import ReportDirezione from './ReportDirezione';
 import Digest from './Digest';
@@ -66,8 +68,6 @@ export default function CentralinoDirezione() {
   const perc = (n: number, d: number) => { const v = pct(n, d); return v == null ? '—' : `${v}%`; };
   const Lp = (id: string, p: ParDrill = {}) => linkDrill(BASE, id, da, a, p); // richieste: il filtro Jennifer/Colleghi vale solo per le offerte
   const np = (id: string, p: ParDrill = {}) => contaDrill(id, dd, p, ora);
-  const giorni: string[] = []; for (let g = da; g <= a && giorni.length < 62; g = piuGiorni(g, 1)) giorni.push(g);
-  const perGiorno = giorni.map(g => ({ l: g.split('-').reverse().slice(0, 2).join('/'), n: np('pr_richieste', { giorno: g }), to: Lp('pr_richieste', { giorno: g }) }));
 
   return (
     <div className="dz-pag dz2">
@@ -144,7 +144,7 @@ export default function CentralinoDirezione() {
           <Elenco t={DIR.per_tipo} v={(Object.keys(TIPI_RICHIESTA) as (keyof typeof TIPI_RICHIESTA)[]).map(g => ({ l: TIPI_RICHIESTA[g].it, n: np('pr_richieste', { gruppo: g }), to: Lp('pr_richieste', { gruppo: g }) })).filter(x => x.n).sort((x, y) => y.n - x.n)} />
           <Elenco t={DIR.per_canale} v={CANALI.map(c => ({ l: nomeCanale(c.v), n: np('pr_richieste', { canale: c.v }), to: Lp('pr_richieste', { canale: c.v }) })).filter(x => x.n).sort((x, y) => y.n - x.n)} />
         </div>
-        {giorni.length > 1 && <Colonne t={DIR.per_giorno} v={perGiorno} />}
+        <GraficoGiorni pagina={[da, a]} ora={ora} versione={ctx.versione} />
       </section>
     </div>
   );
@@ -185,12 +185,48 @@ function Elenco({ t, v }: { t: { it: string; def?: string }; v: { l: string; n: 
   );
 }
 
-/** Colonne per giorno: clic su una colonna → elenco di quel giorno. */
-function Colonne({ t, v }: { t: { it: string; def?: string }; v: { l: string; n: number; to: string }[] }) {
-  const max = Math.max(1, ...v.map(x => x.n));
+const CHIAVE_GR = 'dz-grafico-giorni';
+const leggi = (): { s: SceltaGrafico; da: string; a: string; c: boolean } | null => { try { const v = JSON.parse(localStorage.getItem(CHIAVE_GR) ?? 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
+
+/** «Richieste al giorno» con intervallo PROPRIO (default ultimi 7 giorni): ogni giorno anche a zero, settimane oltre 31 giorni. Clic → elenco. */
+function GraficoGiorni({ pagina, ora, versione }: { pagina: [string, string]; ora: Date; versione: unknown }) {
+  const oggi = oggiRoma();
+  const [st, setSt] = useState(() => { const v = leggi(); return { s: (['7', '30', 'pagina', 'personalizzato'].includes(v?.s ?? '') ? v!.s : '7') as SceltaGrafico, da: v?.da || piuGiorni(oggi, -13), a: v?.a || oggi, c: !!v?.c }; });
+  const cambia = (o: Partial<typeof st>) => setSt(p => { const n = { ...p, ...o }; try { localStorage.setItem(CHIAVE_GR, JSON.stringify(n)); } catch { /* niente */ } return n; });
+  const [da, a] = useMemo(() => intervalloGrafico(st.s, oggi, pagina, st), [st, oggi, pagina[0], pagina[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tagliato = st.s === 'personalizzato' && giorniTra(st.da <= st.a ? st.da : st.a, st.da <= st.a ? st.a : st.da) > MAX_GIORNI_GRAFICO;
+  const { data, errore, reload } = useLoad(() => datiPeriodo(da, a), [da, a, versione]);
+  const g = useMemo(() => data ? colonneGrafico(BASE, da, a, { off: null, pratiche: data.pratiche, chiuse: data.chiuse, info: data.info }, ora) : null, [data, da, a]); // eslint-disable-line react-hooks/exhaustive-deps
+  const max = g ? Math.max(0, ...g.v.map(x => Math.max(x.n, st.c ? x.nc : 0))) : 0;
+  const linee = scala(max), top = linee[linee.length - 1];
+  const h = (n: number) => `${(n / top) * 100}%`;
+  const fitto = !!g && g.v.length > 14, ogni = g ? Math.ceil(g.v.length / 12) : 1; // tante colonne: etichette una ogni N, niente «0»
   return (
-    <div className="dz-card dz2-card dz2-col"><h3>{t.it}</h3>{t.def && <p className="dz2-def">{t.def}</p>}
-      <div className="dz2-colonne">{v.map(x => <Link key={x.l} to={x.to} className="dz2-c" title={`${x.l}: ${x.n}`}><b>{x.n || ''}</b><i style={{ height: `${(x.n / max) * 100}%` }} /><span>{x.l}</span></Link>)}</div>
+    <div className="dz-card dz2-card dz2-col">
+      <div className="dz2-gr-h"><div><h3>{DIR.per_giorno.it}</h3><p className="dz2-def">{DIR.per_giorno.def}</p></div>
+        <div className="dz2-gr-ctl">
+          <div className="segmented dz2-seg-s" role="group" aria-label={DIR.gr_intervallo.it}>
+            {([['7', DIR.gr_7.it], ['30', DIR.gr_30.it], ['pagina', DIR.gr_pagina.it], ['personalizzato', DIR.gr_pers.it]] as const).map(([v, l]) => <button key={v} className={st.s === v ? 'on' : ''} onClick={() => cambia({ s: v })}>{l}</button>)}
+          </div>
+          {st.s === 'personalizzato' && <span className="dz-date"><input type="date" aria-label="Dal" value={st.da} max={oggi} onChange={e => cambia({ da: e.target.value })} />–<input type="date" aria-label="Al" value={st.a} max={oggi} onChange={e => cambia({ a: e.target.value })} /></span>}
+          <label className="dz2-gr-chk"><input type="checkbox" checked={st.c} onChange={e => cambia({ c: e.target.checked })} /> <i className="dz2-gr-leg c" />{DIR.gr_completate.it}</label>
+        </div></div>
+      <p className="sub dz2-gr-int">{da.split('-').reverse().join('/')} – {a.split('-').reverse().join('/')}{g && ` · ${g.v.reduce((t, x) => t + x.n, 0)} richieste`}{st.c && g && ` · ${g.v.reduce((t, x) => t + x.nc, 0)} completate`}</p>
+      {tagliato && <p className="dz2-def">{DIR.gr_max.it}</p>}
+      {errore ? <Errore testo={errore} onRetry={reload} /> : !g ? <div className="dz2-gr-vuoto">…</div> : <>
+        <div className="dz2-gr">
+          <div className="dz2-gr-y">{linee.map(v => <span key={v} style={{ bottom: h(v) }}>{v}</span>)}<span style={{ bottom: 0 }}>0</span></div>
+          <div className="dz2-gr-area">
+            <div className="dz2-gr-barre">{linee.map(v => <div key={v} className="dz2-gr-linea" style={{ bottom: h(v) }} />)}{g.v.map((x, i) => <div key={x.da} className={`dz2-gr-b${x.weekend ? ' we' : ''}`}>
+              <div className="dz2-gr-coppia">
+                <Link to={x.to} className="dz2-gr-r" title={`${x.titolo}: ${x.n} richieste`} aria-label={`${x.titolo}: ${x.n} richieste, apri l'elenco`}><b>{fitto && !x.n ? '' : x.n}</b><i style={{ height: h(x.n) }} /></Link>
+                {st.c && <Link to={x.toc} className="dz2-gr-r c" title={`${x.titolo}: ${x.nc} completate`} aria-label={`${x.titolo}: ${x.nc} completate, apri l'elenco`}><b>{fitto && !x.nc ? '' : x.nc}</b><i style={{ height: h(x.nc) }} /></Link>}
+              </div>
+              <span className="dz2-gr-l">{fitto ? ((g.v.length - 1 - i) % ogni === 0 ? x.l.split(' ')[1] : '') : x.l}</span></div>)}</div>
+          </div>
+        </div>
+        <p className="dz2-def">{g.perSettimana ? DIR.gr_settimane.it : DIR.gr_weekend.it}</p>
+      </>}
     </div>
   );
 }

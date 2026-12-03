@@ -268,6 +268,12 @@ export const ELENCO = {
   filtro_giorno: { it: 'Giorno', ar: 'اليوم' },
   filtro_chi: { it: 'Gestite da', ar: 'يتابعها' },
   scheda: { it: 'Pratica', ar: 'الملف' },
+  info_rapida: { it: 'Informazione rapida', def: 'Contatto registrato con «Solo informazione: +1», senza pratica. Conta come richiesta di tipo Informazione, già chiusa.', ar: 'استفسار سريع (+1) بدون ملف' },
+  info_nota: { it: 'Nota', ar: 'ملاحظة' },
+  info_quando: { it: 'Quando', ar: 'متى' },
+  info_chi: { it: 'Registrata da', ar: 'سجّلها' },
+  info_senza_nota: { it: 'Nessuna nota.', ar: 'لا ملاحظة' },
+  chiudi: { it: 'Chiudi', ar: 'إغلاق' },
 } satisfies Record<string, Testo>;
 
 /** Pagina di dettaglio di un numero (Analisi). */

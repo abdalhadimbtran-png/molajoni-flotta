@@ -52,7 +52,7 @@ export default function CentralinoDirezione() {
   const tutte = data.off ?? [];
   const sel = tutte.filter(o => chi === 'tutte' || o.gestione === chi);
   // ogni numero = lunghezza dell'elenco che si apre col clic (stessa funzione: lib/centralino/drill.ts)
-  const dd: DatiDrill = { off: data.off, pratiche: data.d.pratiche, chiuse: data.d.chiuse };
+  const dd: DatiDrill = { off: data.off, pratiche: data.d.pratiche, chiuse: data.d.chiuse, info: data.d.info };
   const pc: ParDrill = chi === 'tutte' ? {} : { chi };
   const n = (id: string, p: ParDrill = {}) => contaDrill(id, dd, { ...pc, ...p }, ora);
   const L = (id: string, p: ParDrill = {}) => linkDrill(BASE, id, da, a, { ...pc, ...p });

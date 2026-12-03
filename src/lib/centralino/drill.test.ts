@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFS, contaDrill, defDrill, linkDrill, rigaDrill, righeDrill, MOTIVO_NON_SCRITTO, nomeCanaleD, type DatiDrill } from './drill';
 import { conta, inRitardo, kpiOfferte, perPersona, type Offerta } from './offerte';
 import { gruppoTipo } from './testiDirezione';
-import type { RecPratica } from './registro';
+import { kpi, valuta, type Dataset, type RecPratica } from './registro';
 
 const H = 3600e3, T = Date.parse('2026-11-20T10:00:00Z'), ora = new Date(T), iso = (ms: number) => new Date(ms).toISOString();
 const off: Offerta[] = ([
@@ -73,6 +73,37 @@ describe('drill-down Direzione: numero = lunghezza dell\'elenco', () => {
   it('«Registrata dopo» resta solo come etichetta della riga; nessun numero «registrate dopo»', () => {
     expect(DEFS.some(x => /registrat/i.test(x.id + x.t.it))).toBe(false);
     expect(rigaDrill(pratiche[0]).dopo).toBe(true);
+  });
+  it('contatti «Solo informazione: +1»: contano in ricevute, chiuse, tipo Informazione, canale e giorno; riga senza scheda', () => {
+    const info = [{ id: 1, canale: 'telefono', nota: 'orari', at: iso(T - H) }, { id: 2, canale: 'whatsapp', nota: null, at: iso(T - 2 * H), autore_nome: 'Jennifer' }, { id: 3, canale: 'email', nota: null, at: iso(T - 30 * H) }];
+    const di: DatiDrill = { ...d, info };
+    expect(contaDrill('pr_richieste', di)).toBe(17 + 3);
+    expect(contaDrill('pr_chiuse', di)).toBe(contaDrill('pr_chiuse', d) + 3);
+    expect(contaDrill('pr_richieste', di, { gruppo: 'informazione' })).toBe(pratiche.filter(p => p.tipo === 'informazione').length + 3);
+    for (const c of ['telefono', 'email', 'whatsapp']) expect(contaDrill('pr_richieste', di, { canale: c })).toBe(pratiche.filter(p => p.canale === c).length + info.filter(i => i.canale === c).length);
+    const g = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(T - 30 * H));
+    expect(contaDrill('pr_richieste', di, { giorno: g })).toBe(contaDrill('pr_richieste', d, { giorno: g }) + 1);
+    // somma per tipo e per canale = totale (ogni contatto una volta sola)
+    const tot = contaDrill('pr_richieste', di);
+    expect(['manutenzione', 'sopralluogo', 'offerta', 'modifica', 'informazione'].reduce((s, x) => s + contaDrill('pr_richieste', di, { gruppo: x }), 0)).toBe(tot);
+    expect(['telefono', 'email', 'whatsapp', 'tablet_tmq'].reduce((s, x) => s + contaDrill('pr_richieste', di, { canale: x }), 0)).toBe(tot);
+    for (const def of DEFS) expect(contaDrill(def.id, di, {}, ora)).toBe(righeDrill(def, di, {}, ora).length);
+    const r = righeDrill(defDrill('pr_richieste')!, di).map(x => rigaDrill(x)).filter(x => x.info);
+    expect(r).toHaveLength(3);
+    expect(r[0].cosa).toBe('Informazione rapida – orari'); expect(r[0].tipo).toBe('Informazione'); expect(r[0].stato).toBe('Chiusa'); expect(r[0].gestita).toBe('Jennifer'); expect(r[0].id).toBeLessThan(0);
+  });
+  it('registro (Oggi / Analisi / Report): ricevute, chiuse, tipo Informazione e canali includono i «+1»', () => {
+    const info = [{ id: 1, canale: 'telefono', nota: null, at: iso(T - H) }, { id: 2, canale: 'email', nota: null, at: iso(T - 2 * H) }];
+    const ds: Dataset = { pratiche, aperte: [], trasf: [], eventi: [], info: [], chiuse };
+    const di: Dataset = { ...ds, info };
+    const v = (id: string, x: Dataset, f = {}) => valuta(kpi(id)!, x, f, ora).n;
+    expect(v('pratiche', di)).toBe(v('pratiche', ds) + 2);
+    expect(v('richieste_chiuse', di)).toBe(v('richieste_chiuse', ds) + 2);
+    expect(v('reg_chiuse', di)).toBe(v('reg_chiuse', ds) + 2);
+    expect(v('pratiche', di, { tipo: 'informazione' })).toBe(v('pratiche', ds, { tipo: 'informazione' }) + 2);
+    expect(v('pratiche', di, { tipo: 'manutenzione' })).toBe(v('pratiche', ds, { tipo: 'manutenzione' }));
+    expect(v('reg_telefonate', di)).toBe(v('reg_telefonate', ds) + 1);
+    expect(v('reg_email', di)).toBe(v('reg_email', ds) + 1);
   });
   it('link con periodo e filtri; le offerte aperte non hanno periodo', () => {
     expect(linkDrill('/b', 'of_arrivate', '2026-11-01', '2026-11-20', { persona: 'Luca' })).toBe('/b/elenco?n=of_arrivate&da=2026-11-01&a=2026-11-20&persona=Luca');

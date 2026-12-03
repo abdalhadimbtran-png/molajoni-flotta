@@ -5,7 +5,7 @@ import { fmtEuro, fmtOra } from '../lib/format';
 import { Errore, useLoad } from '../ui';
 import { useT } from '../lib/i18n';
 import { NOME_TIPO, STATI_CLIENTE, nomeCanale, type Evento, type Pratica, type StatoCliente, type Trasferimento } from '../lib/centralino/tipi';
-import { linkAnalisi } from '../lib/centralino/registro';
+import { linkAnalisi, praticaDaInfo } from '../lib/centralino/registro';
 import { calcolaKpi, durata } from '../lib/centralino/kpi';
 import { Scheletro } from './Scheletro';
 import type { Dataset } from '../lib/centralino/registro';
@@ -30,7 +30,7 @@ export async function datiPeriodo(da: string, a: string): Promise<DatiPeriodo> {
     tutteLeRighe((x, y) => supabase.from('pratiche_eventi').select('*, pratiche(numero,cliente_nome)').gte('at', ini).lte('at', fine).order('at', { ascending: false }).order('id', { ascending: false }).range(x, y)),
     tutteLeRighe((x, y) => supabase.from('pratiche').select(CAMPI_PRATICA).not('tipo', 'in', '(amministrazione,fornitori)').eq('esito', 'aperta').order('id').range(x, y), 2000),
     tutteLeRighe((x, y) => supabase.from('chiamate_trasferite').select('*').gte('at', ini).lte('at', fine).order('at', { ascending: false }).order('id', { ascending: false }).range(x, y)),
-    tutteLeRighe((x, y) => supabase.from('centralino_chiamate_info').select('*').gte('at', ini).lte('at', fine).order('id').range(x, y)),
+    tutteLeRighe((x, y) => supabase.from('centralino_chiamate_info').select('*').is('categoria', null).gte('at', ini).lte('at', fine).order('id').range(x, y)),
     tutteLeRighe((x, y) => supabase.from('pratiche').select(CAMPI_PRATICA).not('tipo', 'in', '(amministrazione,fornitori)').gte('closed_at', ini).lte('closed_at', fine).order('id').range(x, y)),
     tutteLeRighe((x, y) => supabase.from('clienti_contatti_storia').select('id,contatto_id,at,campo,a,autore_nome').gte('at', ini).lte('at', fine).neq('campo', 'nuovo').order('id').range(x, y)),
   ]);
@@ -54,7 +54,7 @@ export default function Direzione() {
   }, [per]);
   const { data, errore, reload } = useLoad(async () => ({ ...(await datiPeriodo(da, a)), trend: await trasferimenti(new Date(Date.now() - 30 * 864e5).toISOString()) }), [da, a, ctx.versione]);
   const r = useCallback(() => { reload(); }, [reload]); useAggiornamento(r);
-  const k = useMemo(() => (data ? calcolaKpi(data.pratiche, data.eventi) : null), [data]);
+  const k = useMemo(() => (data ? calcolaKpi([...data.pratiche, ...data.info.map(praticaDaInfo)], data.eventi) : null), [data]);
   if (errore) return <Errore testo={errore} onRetry={reload} />;
   if (!data || !k || !config) return <Scheletro tessere={6} righe={8} />;
   const fl = (t: string) => config.flussi.find(f => f.tipo === t);

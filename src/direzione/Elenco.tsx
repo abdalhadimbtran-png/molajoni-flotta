@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { RigaDrill } from '../lib/centralino/drill';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, testoErrore } from '../lib/supabase';
 import { Banner, Errore, toast, useLoad } from '../ui';
@@ -20,7 +21,7 @@ export async function datiDrill(fonte: string, da: string, a: string): Promise<D
   if (fonte === 'offerte_aperte') return { off: await caricaOfferte({ aperte: true }), pratiche: [], chiuse: [] };
   if (fonte === 'offerte') return { off: await caricaOfferte({ da: inizioGiornoRoma(da), a: fineGiornoRoma(a) }), pratiche: [], chiuse: [] };
   const d = await datiPeriodo(da, a);
-  return { off: null, pratiche: d.pratiche, chiuse: d.chiuse };
+  return { off: null, pratiche: d.pratiche, chiuse: d.chiuse, info: d.info };
 }
 
 const gg = (s: string) => s.split('-').reverse().join('/');
@@ -51,6 +52,8 @@ export default function ElencoDirezione() {
   const righe = useMemo(() => (data ? righeDrill(def, data, par, ora).map(r => rigaDrill(r, ora)) : null), [data, def, qs.toString(), ora]); // eslint-disable-line react-hooks/exhaustive-deps
   useRicordaScroll(!!righe);
   const [esporto, setEsporto] = useState(false);
+  const [info, setInfo] = useState<RigaDrill | null>(null);
+  const apri = (r: RigaDrill) => (r.info ? setInfo(r) : nav(`${BASE}/scheda/${r.id}`));
   const offerte = def.fonte.startsWith('offerte');
   const periodo = def.fonte === 'offerte_aperte' ? ELENCO.tutte_le_date.it : `${gg(da)}${da !== a ? ` – ${gg(a)}` : ''}`;
   const filtri = PARAMETRI.filter(k => par[k]).map(k => nomePar(k, par[k]!));
@@ -90,14 +93,28 @@ export default function ElencoDirezione() {
         <p className="dz2-def">{ELENCO.apri.it}</p>
         <div className="dz2-scroll"><table className="dz2-tab dz2-tutte dz-el-tab">
           <thead><tr>{colonne.map(x => <th key={x.k}>{x.l}</th>)}</tr></thead>
-          <tbody>{righe.map(r => <tr key={r.id} className="ct-clic" tabIndex={0} onClick={() => nav(`${BASE}/scheda/${r.id}`)} onKeyDown={e => { if (e.key === 'Enter') nav(`${BASE}/scheda/${r.id}`); }}>
+          <tbody>{righe.map(r => <tr key={r.info ? `i${r.id}` : r.id} className="ct-clic" tabIndex={0} onClick={() => apri(r)} onKeyDown={e => { if (e.key === 'Enter') apri(r); }}>
             <td className="of-nowrap">{dataOra(r.arrivo)}</td>
-            <td><b>{r.cliente}</b> <TagDopo p={{ registrata_dopo: r.dopo }} /><div className="sub">{r.numero}</div></td>
+            <td>{r.info ? <b>{ELENCO.info_rapida.it}</b> : <><b>{r.cliente}</b> <TagDopo p={{ registrata_dopo: r.dopo }} /><div className="sub">{r.numero}</div></>}</td>
             <td className="dz2-desc">{r.cosa}</td><td>{r.canale}</td><td>{r.tipo}</td><td>{r.gestita}</td><td>{r.stato}</td>
             {offerte && <><td className="of-nowrap">{r.inviata ? dataOra(r.inviata) : '—'}</td><td>{r.esito}</td><td>{r.motivo}</td></>}
           </tr>)}</tbody>
         </table></div>
       </>}
+      {info && <div className="modal" role="presentation" onClick={e => { if (e.target === e.currentTarget) setInfo(null); }} onKeyDown={e => { if (e.key === 'Escape') setInfo(null); }}>
+        <div className="modal-card conferma" role="dialog" aria-modal="true" aria-label={ELENCO.info_rapida.it}>
+          <h2>{ELENCO.info_rapida.it}</h2>
+          <p className="dz2-def">{ELENCO.info_rapida.def}</p>
+          <dl className="dz-info-dl" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 14px', margin: 0 }}>
+            <dt>{ELENCO.info_quando.it}</dt><dd>{dataOra(info.arrivo)}</dd>
+            <dt>{ELENCO.col_canale.it}</dt><dd>{info.canale}</dd>
+            <dt>{ELENCO.col_tipo.it}</dt><dd>{info.tipo}</dd>
+            <dt>{DIR.col_stato.it}</dt><dd>{info.stato}</dd>
+            <dt>{ELENCO.info_chi.it}</dt><dd>{info.gestita}</dd>
+            <dt>{ELENCO.info_nota.it}</dt><dd>{info.nota || ELENCO.info_senza_nota.it}</dd>
+          </dl>
+          <div className="conferma-az"><button className="btn" autoFocus onClick={() => setInfo(null)}>{ELENCO.chiudi.it}</button></div>
+        </div></div>}
     </div>
   );
 }

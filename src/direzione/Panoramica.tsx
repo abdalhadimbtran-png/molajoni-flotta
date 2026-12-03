@@ -38,7 +38,7 @@ export default function Panoramica() {
         <div className="dz2-kpis">
           {(() => {
             // stessi numeri dell'elenco che si apre col clic (lib/centralino/drill.ts)
-            const dd: DatiDrill = { off: tutto?.off ?? null, pratiche: data.pratiche.filter(x => giornoRoma(x.created_at) === oggi), chiuse: [] };
+            const dd: DatiDrill = { off: tutto?.off ?? null, pratiche: data.pratiche.filter(x => giornoRoma(x.created_at) === oggi), chiuse: [], info: (data.info ?? []).filter(x => giornoRoma(x.at) === oggi) };
             const ora = new Date();
             const scad = contaDrill('of_aperte_scadute', dd, {}, ora);
             return <>

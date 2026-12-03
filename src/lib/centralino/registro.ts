@@ -9,6 +9,7 @@ export interface RecPratica {
   cliente_nome: string; stato_cliente?: string | null; tipo_contatto?: string | null; importo_stimato: number | null; sla_rispettato: boolean | null; sla_scadenza: string | null;
   created_at: string; closed_at: string | null; assegnato_nome?: string | null; telefono?: string | null; urgenza?: string | null;
   /** registrata dopo con «Registra chiamata» (già chiusa, fuori dai KPI di tempo) */ registrata_dopo?: boolean;
+  /** riga «Solo informazione: +1» vista come richiesta (vedi praticaDaInfo) */ info_rapida?: boolean; nota?: string | null;
 }
 export interface RecTrasf {
   id: number; pratica_id: number | null; destinatario_nome: string; esito: string; modalita?: string; richiamo_scadenza: string | null; richiamato_at: string | null; at: string; solo_commerciale?: boolean;
@@ -17,6 +18,16 @@ export interface RecTrasf {
 }
 export interface RecEvento { pratica_id: number; tipo: string; a_stato: string | null; dati: Record<string, unknown>; at: string; testo?: string | null }
 export interface RecInfo { id: number; canale: string; nota: string | null; at: string; autore_nome?: string | null }
+/**
+ * Un contatto «Solo informazione: +1 telefonata / WhatsApp / email» come richiesta: tipo «informazione», già chiusa (chiusa_ok) all'ora del contatto,
+ * canale della riga, gestita da Jennifer. Id negativo: non è una pratica (nessun link alla scheda). Stessa regola nel Report SQL (privato.centralino_richieste).
+ */
+export const praticaDaInfo = (i: RecInfo): RecPratica => ({
+  id: -i.id, numero: '', tipo: 'informazione', sottotipo: null, canale: i.canale, esito: 'chiusa_ok', esito_offerta: null, stato_corrente: 'chiusa', cliente_nome: '',
+  importo_stimato: null, sla_rispettato: null, sla_scadenza: null, created_at: i.at, closed_at: i.at, assegnato_nome: i.autore_nome || 'Jennifer', info_rapida: true, nota: i.nota,
+});
+/** è una riga info grezza (non pratica)? */
+export const isInfo = (r: object): r is RecInfo => !('cliente_nome' in r) && !('contatto_id' in r) && !('destinatario_nome' in r);
 /** modifica di un contatto in rubrica (una riga per contatto e giorno) */
 export interface RecAgg { contatto_id: number; at: string; campo: string; a: string | null; autore_nome: string | null }
 export interface Dataset { pratiche: RecPratica[]; aperte: RecPratica[]; trasf: RecTrasf[]; eventi: RecEvento[]; info: RecInfo[]; /** chiuse nel periodo (data di chiusura) */ chiuse: RecPratica[]; agg?: RecAgg[] }
@@ -49,9 +60,9 @@ const annullata = (p: RecPratica) => p.esito === 'annullata';
 
 export const KPI: Def[] = [
   // pratiche del periodo
-  { id: 'pratiche', titolo: 'Contatti (pratiche)', spiegazione: 'Pratiche aperte nel periodo, qualunque esito.', fonte: 'pratiche', num: tutto },
+  { id: 'pratiche', titolo: 'Contatti (pratiche)', spiegazione: 'Pratiche aperte nel periodo, qualunque esito, + contatti «Solo informazione».', fonte: 'pratiche', conInfo: true, num: tutto },
   { id: 'aperte_periodo', titolo: 'Ancora aperte', spiegazione: 'Pratiche del periodo non ancora chiuse né annullate.', fonte: 'pratiche', num: r => P(r).esito === 'aperta' },
-  { id: 'chiuse', titolo: 'Chiuse', spiegazione: 'Pratiche del periodo chiuse (tutti i passi fatti), annullate escluse.', fonte: 'pratiche', num: r => P(r).esito === 'chiusa_ok' || P(r).esito === 'chiusa_ko' },
+  { id: 'chiuse', titolo: 'Chiuse', spiegazione: 'Pratiche del periodo chiuse (tutti i passi fatti), annullate escluse.', fonte: 'pratiche', conInfo: true, num: r => isInfo(r) || P(r).esito === 'chiusa_ok' || P(r).esito === 'chiusa_ko' },
   { id: 'sla', titolo: 'SLA rispettati', spiegazione: 'Numeratore: pratiche con SLA rispettato. Denominatore: pratiche con SLA già valutato (chiuse o con una scadenza superata).', fonte: 'pratiche', num: r => P(r).sla_rispettato === true, den: r => P(r).sla_rispettato != null },
   { id: 'sla_mancati', titolo: 'SLA mancati', spiegazione: 'Pratiche del periodo con almeno una scadenza non rispettata.', fonte: 'pratiche', num: r => P(r).sla_rispettato === false },
   { id: 'offerte60', titolo: 'Offerte del centralino entro 60 min', spiegazione: 'Numeratore: offerte gestite dal centralino con il passo «Offerta inviata» fatto entro 60 minuti dalla richiesta. Denominatore: offerte gestite dal centralino già inviate.', fonte: 'pratiche',
@@ -78,7 +89,7 @@ export const KPI: Def[] = [
     num: r => P(r).tipo === 'offerta_grande' && inviata(P(r)), den: r => P(r).tipo === 'offerta_grande' && !annullata(P(r)) },
   { id: 'qual_email', titolo: 'Pratiche con email al cliente', spiegazione: 'Numeratore: pratiche con almeno un\'email inviata dal centralino. Denominatore: pratiche del periodo, annullate escluse.', fonte: 'pratiche',
     num: (r, c) => !annullata(P(r)) && c.email.has(P(r).id), den: r => !annullata(P(r)) },
-  { id: 'richieste_chiuse', titolo: 'Richieste chiuse', spiegazione: 'Richieste completate e chiuse nel periodo.', fonte: 'chiuse', num: r => P(r).esito === 'chiusa_ok' },
+  { id: 'richieste_chiuse', titolo: 'Richieste chiuse', spiegazione: 'Richieste completate e chiuse nel periodo.', fonte: 'chiuse', conInfo: true, num: r => isInfo(r) || P(r).esito === 'chiusa_ok' },
   { id: 'annullate', titolo: 'Annullate', spiegazione: 'Pratiche del periodo annullate.', fonte: 'pratiche', num: r => annullata(P(r)) },
   { id: 'annullate_motivo', titolo: 'Annullate con motivo', spiegazione: 'Numeratore: pratiche annullate con il motivo scritto. Denominatore: pratiche annullate.', fonte: 'pratiche',
     num: (r, c) => annullata(P(r)) && !!c.motivo.get(P(r).id)?.trim(), den: r => annullata(P(r)) },
@@ -98,7 +109,7 @@ export const KPI: Def[] = [
   { id: 'reg_cliente', titolo: 'Offerte da cliente', spiegazione: 'Offerte con canale Telefono, Email o Altro.', fonte: 'pratiche', num: r => offerta(P(r).tipo) && ['telefono', 'email', 'altro'].includes(P(r).canale) },
   { id: 'reg_anagrafica', titolo: 'Aggiornamento anagrafica', spiegazione: 'Pratiche «Modifica calendario / anagrafica / disdetta» + contatti dei clienti modificati (un contatto conta una volta al giorno).', fonte: 'anagrafica', num: r => 'contatto_id' in r || P(r).tipo === 'modifica' },
   { id: 'reg_info', titolo: 'Solo informazioni', spiegazione: 'Contatti informativi registrati con «+1», senza pratica.', fonte: 'contatti', conInfo: true, num: r => !('tipo' in r) },
-  { id: 'reg_chiuse', titolo: 'Chiuse', spiegazione: 'Pratiche chiuse nel periodo (data di chiusura), annullate escluse.', fonte: 'chiuse', num: r => P(r).esito !== 'annullata' },
+  { id: 'reg_chiuse', titolo: 'Chiuse', spiegazione: 'Pratiche chiuse nel periodo (data di chiusura), annullate escluse.', fonte: 'chiuse', conInfo: true, num: r => isInfo(r) || P(r).esito !== 'annullata' },
   // chiamate trasferite
   { id: 'trasferite', titolo: 'Chiamate trasferite', spiegazione: 'Chiamate passate a un responsabile (trasferite o «responsabile non disponibile»).', fonte: 'trasferimenti', num: tutto },
   { id: 'trasf_in_tempo', titolo: 'Richiamati entro la scadenza', spiegazione: 'Numeratore: richiami fatti entro la scadenza promessa. Denominatore: richiami già fatti o con scadenza superata.', fonte: 'trasferimenti',
@@ -123,7 +134,7 @@ const giorno = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Eu
 
 /** Righe della fonte, con i filtri comuni (canale, tipo, stato cliente, destinatario, argomento, giorno). */
 export function base(def: Def, d: Dataset, f: Filtri): Rec[] {
-  const l: Rec[] = def.fonte === 'trasferimenti' ? d.trasf : def.fonte === 'aperte' ? d.aperte : def.fonte === 'chiuse' ? d.chiuse
+  const l: Rec[] = def.fonte === 'trasferimenti' ? d.trasf : def.fonte === 'aperte' ? d.aperte : def.fonte === 'chiuse' ? (def.conInfo ? [...d.chiuse, ...d.info] : d.chiuse)
     : def.fonte === 'anagrafica' ? [...d.pratiche, ...unaAlGiorno(d.agg ?? [])] : def.conInfo ? [...d.pratiche, ...d.info] : d.pratiche;
   return l.filter(r => {
     if ('contatto_id' in r) return !f.ora && !f.dow && !f.canale && !f.tipo && !f.stato && !f.chi && !f.dest && !f.arg && (!f.giorno || giorno(r.at) === f.giorno);
@@ -133,7 +144,7 @@ export function base(def: Def, d: Dataset, f: Filtri): Rec[] {
     if (f.ora && oraR(P(r).created_at) !== Number(f.ora)) return false;
     if (f.dow && dowR(P(r).created_at) !== Number(f.dow)) return false;
     if (f.canale && (isT || (isI ? (r as RecInfo).canale : P(r).canale) !== f.canale)) return false;
-    if (f.tipo && (isT || isI || P(r).tipo !== f.tipo)) return false;
+    if (f.tipo && (isT || (isI ? f.tipo !== 'informazione' : P(r).tipo !== f.tipo))) return false;
     const chi = isI ? null : ((isT ? T(r).tipo_contatto : P(r).tipo_contatto) ?? 'cliente');
     if (f.chi && chi !== f.chi) return false;
     // lo stato cliente vale solo per i clienti

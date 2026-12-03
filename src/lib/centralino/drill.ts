@@ -5,16 +5,18 @@
  */
 import { giornoRoma } from './sla';
 import { inRitardo, inTempo, statoOfferta, type Offerta } from './offerte';
-import type { RecPratica } from './registro';
-import { CANALI_NOMI, DRILL, ESITI_NOMI, STATI_OFFERTA, TIPI_RICHIESTA, gruppoTipo, type Testo } from './testiDirezione';
+import { praticaDaInfo, type RecInfo, type RecPratica } from './registro';
+import { CANALI_NOMI, DRILL, ELENCO, ESITI_NOMI, STATI_OFFERTA, TIPI_RICHIESTA, gruppoTipo, type Testo } from './testiDirezione';
 
 export type FonteDrill = 'offerte' | 'offerte_aperte' | 'pratiche' | 'chiuse';
 export interface DefDrill { id: string; fonte: FonteDrill; t: Testo; num: (r: Offerta | RecPratica, ora: Date) => boolean }
 export type ParDrill = Partial<Record<'chi' | 'persona' | 'stato' | 'motivo' | 'motivo_rit' | 'canale' | 'gruppo' | 'giorno', string>>;
-export interface DatiDrill { off: Offerta[] | null; pratiche: RecPratica[]; chiuse: RecPratica[] }
+/** info: contatti «Solo informazione: +1» (tipo Informazione, già chiusi): contano in «Richieste ricevute» e «Richieste chiuse». */
+export interface DatiDrill { off: Offerta[] | null; pratiche: RecPratica[]; chiuse: RecPratica[]; info?: RecInfo[] }
 export interface RigaDrill {
   id: number; numero: string; arrivo: string; cliente: string; cosa: string; canale: string; tipo: string; gestita: string; stato: string;
   inviata: string | null; esito: string; motivo: string; dopo: boolean;
+  /** riga «Informazione rapida»: niente scheda pratica */ info?: boolean; nota?: string | null;
 }
 
 const O = (r: Offerta | RecPratica) => r as Offerta;
@@ -59,7 +61,7 @@ function passaPratica(x: RecPratica, p: ParDrill, chiuse: boolean) {
 /** Le righe contate dal numero `id` con i parametri `p`. */
 export function righeDrill(def: DefDrill, d: DatiDrill, p: ParDrill = {}, ora = new Date()): (Offerta | RecPratica)[] {
   if (def.fonte === 'offerte' || def.fonte === 'offerte_aperte') return (d.off ?? []).filter(o => passaOfferta(o, p, ora) && def.num(o, ora));
-  const l = def.fonte === 'chiuse' ? d.chiuse : d.pratiche;
+  const l = [...(def.fonte === 'chiuse' ? d.chiuse : d.pratiche), ...(d.info ?? []).map(praticaDaInfo)];
   return l.filter(x => def.num(x, ora) && passaPratica(x, p, def.fonte === 'chiuse'));
 }
 export const contaDrill = (id: string, d: DatiDrill, p: ParDrill = {}, ora = new Date()) => { const def = defDrill(id); return def ? righeDrill(def, d, p, ora).length : 0; };
@@ -76,6 +78,8 @@ export function rigaDrill(r: Offerta | RecPratica, ora = new Date()): RigaDrill 
       motivo: [o.motivo && `${o.motivo}${o.motivo_nota ? ` – ${o.motivo_nota}` : ''}`, o.motivo_ritardo && `Ritardo: ${o.motivo_ritardo}`].filter(Boolean).join(' · ') || '—', dopo: false };
   }
   const x = r as RecPratica & { descrizione?: string | null; sottotipo?: string | null };
+  if (x.info_rapida) return { id: x.id, numero: '', arrivo: x.created_at, cliente: '—', cosa: `${ELENCO.info_rapida.it}${x.nota ? ` – ${x.nota}` : ''}`, canale: nomeCanaleD(x.canale),
+    tipo: nomeTipoD(x.tipo), gestita: x.assegnato_nome ?? 'Jennifer', stato: ESITI_NOMI.chiusa_ok.it, inviata: null, esito: '—', motivo: '—', dopo: false, info: true, nota: x.nota ?? null };
   return { id: x.id, numero: x.numero, arrivo: x.created_at, cliente: x.cliente_nome || '—', cosa: x.descrizione || x.sottotipo || '—', canale: nomeCanaleD(x.canale), tipo: nomeTipoD(x.tipo),
     gestita: x.assegnato_nome ?? '—', stato: (ESITI_NOMI as Record<string, Testo>)[x.esito]?.it ?? x.esito, inviata: null, esito: '—', motivo: '—', dopo: !!x.registrata_dopo };
 }

@@ -72,6 +72,7 @@ import PanoramicaDirezione from './direzione/Panoramica';
 import CentralinoDirezione from './direzione/Centralino';
 import ElencoDirezione from './direzione/Elenco';
 import SchedaDirezione from './direzione/Scheda';
+import Verifica from './verifica/Verifica';
 
 function ProtezionePagina({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
@@ -86,6 +87,8 @@ function App() {
       <Routes>
         {/* App di tutti i dipendenti: /t, /t/v/:qr, /t/scansiona, /t/elenco, /t/ferie, /t/ferie/nuova, /t/ferie/:id, /t/profilo */}
         <Route path="/t/*" element={<Tecnico />} />
+        {/* Pagina pubblica del QR sul badge: nessun accesso */}
+        <Route path="/verifica/:token" element={<Verifica />} />
         <Route path="/ferie" element={<Navigate to="/t/ferie/nuova" replace />} />
         <Route path="/accesso" element={<Accesso />} />
         <Route path="/imposta-password" element={<ImpostaPassword />} />

@@ -1,0 +1,42 @@
+/* Pagina pubblica del badge: si apre sul telefono di chi scansiona il QR. Classi tutte con prefisso vf-. */
+.vf { min-height: 100vh; background: var(--bg); color: var(--ink); font-family: var(--f-sans); }
+.vf *, .vf *::before, .vf *::after { box-sizing: border-box; }
+.vf-wrap { max-width: 560px; margin: 0 auto; padding: 0 16px 40px; }
+.vf-top { display: flex; justify-content: center; padding: 24px 0 16px; }
+.vf-top img { height: 44px; width: auto; }
+.vf-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; margin-bottom: 16px; }
+.vf-carico { padding: 32px 20px; text-align: center; color: var(--ink-3); }
+.vf-hero { display: flex; gap: 18px; align-items: center; padding: 22px 20px 20px; }
+.vf-foto { flex: none; width: 88px; height: 110px; border-radius: 14px; background: var(--surface-3); display: grid; place-items: center; font-size: 28px; font-weight: 700; color: var(--ink-3); }
+.vf-nome { font-size: 24px; font-weight: 750; line-height: 1.15; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+.vf-ruolo { color: var(--brand); font-weight: 650; font-size: 15px; margin-top: 4px; }
+.vf-ditta { color: var(--ink-3); font-size: 13px; margin-top: 6px; }
+.vf-stato { display: flex; align-items: center; gap: 14px; padding: 16px 20px; font-weight: 750; }
+.vf-ok { background: var(--ok-bg); color: var(--ok); }
+.vf-ko { background: var(--ko-bg); color: var(--ko); }
+.vf-grande { font-size: 21px; line-height: 1.15; }
+.vf-sub { font-size: 13px; font-weight: 600; opacity: .9; }
+.vf-msg { margin: 0; padding: 18px 20px; font-size: 15.5px; line-height: 1.5; }
+.vf-live { display: flex; align-items: center; gap: 8px; padding: 12px 20px; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--line); }
+.vf-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: none; animation: vf-pulse 1.6s infinite; }
+.vf-dot-off { background: var(--ko); animation: none; }
+@keyframes vf-pulse { 0% { box-shadow: 0 0 0 0 rgba(27, 122, 62, .55); } 70% { box-shadow: 0 0 0 10px rgba(27, 122, 62, 0); } 100% { box-shadow: 0 0 0 0 rgba(27, 122, 62, 0); } }
+@media (prefers-reduced-motion: reduce) { .vf-dot { animation: none; } }
+.vf-h2 { font-size: 17px; margin: 26px 4px 4px; }
+.vf-nota { color: var(--ink-3); font-size: 13px; margin: 0 4px 12px; }
+.vf-riga { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-top: 1px solid var(--line); }
+.vf-riga:first-child { border-top: 0; }
+.vf-ri { flex: 1; min-width: 0; }
+.vf-rt { font-weight: 650; font-size: 15px; line-height: 1.3; }
+.vf-rm { color: var(--ink-3); font-size: 13px; margin-top: 3px; }
+.vf-err { color: var(--ko); }
+.vf-tag { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 12px; white-space: nowrap; }
+.vf-t-ok { background: var(--ok-bg); color: var(--ok); }
+.vf-t-warn { background: var(--warn-bg); color: var(--warn); }
+.vf-t-ko { background: var(--ko-bg); color: var(--ko); }
+.vf-btn { font: inherit; font-size: 13px; font-weight: 650; margin-top: 10px; min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
+.vf-btn:hover { border-color: var(--brand); color: var(--brand); }
+.vf-btn:focus-visible { outline: 3px solid var(--brand-ring); outline-offset: 2px; }
+.vf-btn:disabled { opacity: .6; cursor: default; }
+.vf-foot { margin-top: 24px; text-align: center; color: var(--ink-3); font-size: 13px; line-height: 1.7; }
+.vf-foot b { color: var(--ink); }

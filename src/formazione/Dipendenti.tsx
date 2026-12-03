@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { fmtData } from '../lib/format';
 import { Caricamento, Errore, Modal, Pill, toast, useLoad } from '../ui';
 import { ModaleAggiungiAttestato, ModaleAssegna } from './ModaleRegistra';
+import BadgeQr from '../verifica/BadgeQr';
 import { COLORE, STATO_CORSO, apriAttestato, caricaTutto, chiediAttestato, iniziali, richiestaAperta, type DipBase, type StatoCorso, type Tutto } from './comune';
 
 /** Corsi di un dipendente: riga attuale per corso (+ obbligatori mancanti). */
@@ -65,6 +66,7 @@ function Scheda({ d, t, corsoIniziale, onClose, onCambiato }: { d: DipBase; t: T
   return (
     <Modal titolo={`${d.cognome} ${d.nome}`} onClose={onClose}>
       <div className="form">
+        <BadgeQr dipendente={d.id} nome={`${d.cognome} ${d.nome}`} />
         <button className="btn" style={{ fontSize: 17 }} onClick={() => setAssegna('nuovo')}>+ Aggiungi corso</button>
         {righe.length === 0 && <p className="sub">Nessun corso.</p>}
         {righe.map(r => {

@@ -3,6 +3,7 @@
 // /foto      (app tecnico) carica una foto su una segnalazione propria
 // /documento (app tecnico) restituisce un link temporaneo a un documento del veicolo
 // /attestato (app dipendente) link temporaneo a un proprio attestato
+// /verifica-attestato (pubblico, pagina del badge) link temporaneo all'attestato di un corso, solo se il corso lo permette
 // /carica-attestato (app dipendente) carica l'attestato richiesto dal responsabile (da verificare)
 // /account   (amministratore) elenco, creazione con invito, link password, pannelli e stato degli account
 // /recupero  (pubblico) «Password dimenticata?»: link sicuro via email (Resend), risposta sempre uguale
@@ -137,6 +138,19 @@ async function attestato(req: Request) {
   const { data: path, error } = await db.rpc("dipendente_percorso_attestato", { p_token: token, p_id: id });
   if (error) return json({ errore: error.message.includes("SESSIONE_NON_VALIDA") ? "SESSIONE_NON_VALIDA" : "Attestato non disponibile" }, 401);
   if (!path) return json({ errore: "Attestato non trovato" }, 404);
+  const s = await db.storage.from("attestati").createSignedUrl(path, 120);
+  if (s.error) return json({ errore: "Attestato non disponibile" }, 500);
+  return json({ url: s.data.signedUrl });
+}
+
+// Pagina pubblica del badge: il token del QR basta, ma il database concede il file solo se il dipendente
+// è in servizio, la registrazione è quella attuale e il corso ha «attestato_in_badge».
+async function verificaAttestato(req: Request) {
+  const { token, id } = await req.json().catch(() => ({}));
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{16}$/.test(token) || !Number.isInteger(id)) return json({ errore: "Richiesta non valida" }, 400);
+  const { data: path, error } = await db.rpc("badge_percorso_attestato", { p_token: token, p_id: id });
+  if (error) return json({ errore: "Attestato non disponibile" }, 500);
+  if (!path) return json({ errore: "Attestato non disponibile" }, 404);
   const s = await db.storage.from("attestati").createSignedUrl(path, 120);
   if (s.error) return json({ errore: "Attestato non disponibile" }, 500);
   return json({ url: s.data.signedUrl });
@@ -368,6 +382,7 @@ Deno.serve(async (req) => {
     if (p.endsWith("/push")) return await push(req);
     if (p.endsWith("/foto")) return await foto(req);
     if (p.endsWith("/documento")) return await documento(req);
+    if (p.endsWith("/verifica-attestato")) return await verificaAttestato(req);
     if (p.endsWith("/carica-attestato")) return await caricaAttestato(req);
     if (p.endsWith("/attestato")) return await attestato(req);
     if (p.endsWith("/account")) return await account(req);

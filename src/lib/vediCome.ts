@@ -60,7 +60,7 @@ export class ErroreSolaLettura extends Error {
 /** Funzioni RPC di sola lettura ammesse durante la vista (elenco chiuso: tutto il resto è bloccato). */
 export const RPC_LETTURA = new Set([
   'is_admin', 'is_responsabile', 'is_hr', 'is_formazione', 'is_centralino', 'is_direzione',
-  'admin_vedi_come',
+  'admin_vedi_come', 'badge_link', 'badge_verifica',
   'admin_centralino_conteggi', 'admin_get_impostazioni', 'admin_personale_flotta_conteggi', 'analisi_admin', 'anomalie_carburante', 'anteprima_elimina_importazione',
   'centralino_altri_referenti', 'centralino_cerca', 'centralino_clienti', 'centralino_commerciali', 'centralino_contatti', 'centralino_coordinatori', 'centralino_copertura',
   'centralino_fornitori', 'centralino_prossimo', 'centralino_referenti_avvisi', 'centralino_registro_giorno', 'centralino_sedi', 'centralino_stato_cliente', 'centralino_tecnici',

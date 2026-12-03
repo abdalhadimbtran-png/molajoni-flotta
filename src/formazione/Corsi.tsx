@@ -57,7 +57,8 @@ function SiNo({ v, onChange, label }: { v: boolean; onChange: (b: boolean) => vo
 function ModaleCorso({ c, ordine, onClose, onSalvato }: { c: Corso | null; ordine: number; onClose: () => void; onSalvato: () => void }) {
   const m0 = c?.validita_mesi ?? 60;
   const [f, setF] = useState({ nome: c?.nome ?? '', descrizione: c?.descrizione ?? '', scade: c ? c.validita_mesi != null : true,
-    mesi: m0, altro: !DURATE.some(d => d[0] === m0), obbl: c?.obbligatorio_per_tec ?? false, attivo: c?.attivo ?? true });
+    mesi: m0, altro: !DURATE.some(d => d[0] === m0), obbl: c?.obbligatorio_per_tec ?? false, attivo: c?.attivo ?? true,
+    badge: c?.in_badge ?? true, file: c?.attestato_in_badge ?? false });
   const [err, setErr] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
   async function salva(e: FormEvent) {
@@ -66,7 +67,8 @@ function ModaleCorso({ c, ordine, onClose, onSalvato }: { c: Corso | null; ordin
     const mesi = f.scade ? Math.round(f.mesi) : null;
     if (mesi != null && (mesi < 1 || mesi > 240)) return setErr('La durata deve essere tra 1 e 240 mesi.');
     setInvio(true);
-    const rec = { nome: f.nome.trim(), descrizione: f.descrizione.trim() || null, validita_mesi: mesi, obbligatorio_per_tec: f.obbl, attivo: f.attivo };
+    const rec = { nome: f.nome.trim(), descrizione: f.descrizione.trim() || null, validita_mesi: mesi, obbligatorio_per_tec: f.obbl, attivo: f.attivo,
+      in_badge: f.badge, attestato_in_badge: f.badge && f.file };
     const { error } = c ? await supabase.from('corsi').update(rec).eq('id', c.id) : await supabase.from('corsi').insert({ ...rec, ordine });
     setInvio(false);
     if (error) return setErr(error.message.includes('duplicate') ? 'Esiste già un corso con questo nome.' : testoErrore(error));
@@ -87,6 +89,8 @@ function ModaleCorso({ c, ordine, onClose, onSalvato }: { c: Corso | null; ordin
             {f.altro && <input type="number" min={1} max={240} aria-label="Mesi" value={f.mesi} onChange={e => setF({ ...f, mesi: Number(e.target.value) })} />}
           </div>)}
         <SiNo label="Obbligatorio per tutti i tecnici?" v={f.obbl} onChange={b => setF({ ...f, obbl: b })} />
+        <SiNo label="Mostrare sulla pagina del QR del badge?" v={f.badge} onChange={b => setF({ ...f, badge: b })} />
+        {f.badge && <SiNo label="Dal QR si può aprire il file dell'attestato? (usa file con dati personali oscurati)" v={f.file} onChange={b => setF({ ...f, file: b })} />}
         {c && <SiNo label="Attivo?" v={f.attivo} onChange={b => setF({ ...f, attivo: b })} />}
         {err && <Banner s="ko">{err}</Banner>}
         <div className="row-flex"><button className="btn" style={{ fontSize: 17 }} disabled={invio}>Salva</button><button type="button" className="btn-ghost" onClick={onClose}>Annulla</button></div>

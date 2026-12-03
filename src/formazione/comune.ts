@@ -7,7 +7,7 @@ export const STATO_CORSO: Record<StatoCorso, [Livello, string]> = {
   da_completare: ['warn', 'Data da completare'],
 };
 
-export interface Corso { id: number; nome: string; descrizione: string | null; validita_mesi: number | null; obbligatorio_per_tec: boolean; attivo: boolean; ordine: number }
+export interface Corso { id: number; nome: string; descrizione: string | null; validita_mesi: number | null; obbligatorio_per_tec: boolean; attivo: boolean; ordine: number; in_badge: boolean; attestato_in_badge: boolean }
 export interface CorsoFatto {
   id: number; dipendente_id: number; corso_id: number; data_conseguimento: string | null; data_scadenza: string | null;
   ente: string | null; ore: number | null; note: string | null; attestato_path: string | null; created_at: string;
